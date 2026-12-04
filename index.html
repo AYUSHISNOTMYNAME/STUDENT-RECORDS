@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student's Report</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .toast-enter { animation: toastIn 0.3s ease; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+    :focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; border-radius: 4px; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: white !important; }
+    }
+    .print-only { display: none; }
+    /* Thin scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 10px; }
+  </style>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const TEACHER_CODE = "NYPO is very good";
+const SUBJECTS = ["Mathematics", "Science", "English", "Social Studies", "Computer Science"];
+const LS_STUDENTS   = "studentsReport_v1";
+const LS_TIMETABLE  = "studentsReport_timetable";
+const LS_ANNOUNCE   = "studentsReport_announcements";
+const LS_HOMEWORK   = "studentsReport_homework";
+const LS_THEME      = "studentsReport_theme";
+
+// ─── Demo Data ────────────────────────────────────────────────────────────────
+const DEMO_STUDENTS = [
+  { id:"S001", name:"Aarav Sharma",  roll:"101", classSection:"10-A", marks:{Mathematics:92,Science:88,English:85,"Social Studies":78,"Computer Science":95}, remarks:"Excellent performance! Keep it up.", reportCard:null, attendance:{} },
+  { id:"S002", name:"Diya Nair",     roll:"102", classSection:"10-A", marks:{Mathematics:76,Science:82,English:91,"Social Studies":88,"Computer Science":79}, remarks:"Great improvement in English. Focus on Maths.", reportCard:null, attendance:{} },
+  { id:"S003", name:"Rohan Verma",   roll:"103", classSection:"10-B", marks:{Mathematics:55,Science:60,English:58,"Social Studies":62,"Computer Science":70}, remarks:"Needs to put in more effort. Encourage him.", reportCard:null, attendance:{} },
+  { id:"S004", name:"Ananya Patel",  roll:"104", classSection:"10-B", marks:{Mathematics:98,Science:97,English:96,"Social Studies":94,"Computer Science":99}, remarks:"Outstanding student. Class topper!", reportCard:null, attendance:{} },
+  { id:"S005", name:"Kabir Singh",   roll:"105", classSection:"10-C", marks:{Mathematics:43,Science:38,English:50,"Social Studies":45,"Computer Science":55}, remarks:"Requires additional support. Please meet parents.", reportCard:null, attendance:{} },
+  { id:"S006", name:"Meera Iyer",    roll:"106", classSection:"10-C", marks:{Mathematics:84,Science:79,English:88,"Social Studies":85,"Computer Science":90}, remarks:"Consistent performer. Very responsible student.", reportCard:null, attendance:{} },
+];
+
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+const DEMO_TIMETABLE = [
+  { id:"T001", day:"Monday",    timeStart:"08:00", timeEnd:"08:45", subject:"Mathematics",       teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T002", day:"Monday",    timeStart:"08:50", timeEnd:"09:35", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+  { id:"T003", day:"Monday",    timeStart:"09:40", timeEnd:"10:25", subject:"Science",            teacher:"Mr. Nair",     room:"Lab 1"   },
+  { id:"T004", day:"Monday",    timeStart:"11:00", timeEnd:"11:45", subject:"Social Studies",     teacher:"Mrs. Sharma",  room:"Room 12" },
+  { id:"T005", day:"Monday",    timeStart:"11:50", timeEnd:"12:35", subject:"Computer Science",   teacher:"Ms. Reddy",    room:"Computer Lab" },
+  { id:"T006", day:"Tuesday",   timeStart:"08:00", timeEnd:"08:45", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+  { id:"T007", day:"Tuesday",   timeStart:"08:50", timeEnd:"09:35", subject:"Mathematics",        teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T008", day:"Tuesday",   timeStart:"09:40", timeEnd:"10:25", subject:"Computer Science",   teacher:"Ms. Reddy",    room:"Computer Lab" },
+  { id:"T009", day:"Tuesday",   timeStart:"11:00", timeEnd:"11:45", subject:"Science",            teacher:"Mr. Nair",     room:"Lab 1"   },
+  { id:"T010", day:"Tuesday",   timeStart:"11:50", timeEnd:"12:35", subject:"Social Studies",     teacher:"Mrs. Sharma",  room:"Room 12" },
+  { id:"T011", day:"Wednesday", timeStart:"08:00", timeEnd:"08:45", subject:"Mathematics",        teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T012", day:"Wednesday", timeStart:"08:50", timeEnd:"09:35", subject:"Science",            teacher:"Mr. Nair",     room:"Lab 1"   },
+  { id:"T013", day:"Wednesday", timeStart:"09:40", timeEnd:"10:25", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+  { id:"T014", day:"Wednesday", timeStart:"11:00", timeEnd:"11:45", subject:"Computer Science",   teacher:"Ms. Reddy",    room:"Computer Lab" },
+  { id:"T015", day:"Wednesday", timeStart:"11:50", timeEnd:"12:35", subject:"Social Studies",     teacher:"Mrs. Sharma",  room:"Room 12" },
+  { id:"T016", day:"Thursday",  timeStart:"08:00", timeEnd:"08:45", subject:"Social Studies",     teacher:"Mrs. Sharma",  room:"Room 12" },
+  { id:"T017", day:"Thursday",  timeStart:"08:50", timeEnd:"09:35", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+  { id:"T018", day:"Thursday",  timeStart:"09:40", timeEnd:"10:25", subject:"Mathematics",        teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T019", day:"Thursday",  timeStart:"11:00", timeEnd:"11:45", subject:"Science",            teacher:"Mr. Nair",     room:"Lab 1"   },
+  { id:"T020", day:"Thursday",  timeStart:"11:50", timeEnd:"12:35", subject:"Computer Science",   teacher:"Ms. Reddy",    room:"Computer Lab" },
+  { id:"T021", day:"Friday",    timeStart:"08:00", timeEnd:"08:45", subject:"Computer Science",   teacher:"Ms. Reddy",    room:"Computer Lab" },
+  { id:"T022", day:"Friday",    timeStart:"08:50", timeEnd:"09:35", subject:"Mathematics",        teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T023", day:"Friday",    timeStart:"09:40", timeEnd:"10:25", subject:"Social Studies",     teacher:"Mrs. Sharma",  room:"Room 12" },
+  { id:"T024", day:"Friday",    timeStart:"11:00", timeEnd:"11:45", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+  { id:"T025", day:"Friday",    timeStart:"11:50", timeEnd:"12:35", subject:"Science",            teacher:"Mr. Nair",     room:"Lab 1"   },
+  { id:"T026", day:"Saturday",  timeStart:"08:00", timeEnd:"09:30", subject:"Mathematics",        teacher:"Mr. Kapoor",   room:"Room 12" },
+  { id:"T027", day:"Saturday",  timeStart:"09:30", timeEnd:"11:00", subject:"English",            teacher:"Ms. D'Souza",  room:"Room 12" },
+];
+
+const DEMO_ANNOUNCEMENTS = [
+  { id:"A001", title:"Half-Yearly Exams Schedule Released", message:"The half-yearly examination schedule has been finalised. Exams begin on 15th October. Students are advised to collect their admit cards from the office by 10th October. Best of luck to all!", date:"2025-07-10", tag:"exam" },
+  { id:"A002", title:"Annual Sports Day — 25th July", message:"We are delighted to announce that Annual Sports Day will be held on 25th July at the school grounds. All students must report in their house colours by 7:30 AM. Parents are warmly invited.", date:"2025-07-08", tag:"event" },
+  { id:"A003", title:"Library Books Return Reminder", message:"All students who have borrowed library books are requested to return them by this Friday, 11th July. Overdue books will incur a fine of ₹2 per day. Please cooperate.", date:"2025-07-06", tag:"reminder" },
+];
+
+const DEMO_HOMEWORK = [
+  { id:"H001", subject:"Mathematics",     title:"Chapter 7 — Trigonometry Practice", instructions:"Complete Exercise 7.3 (Q1–Q15) from the NCERT textbook. Show all working steps clearly. Marks will be deducted for missing steps.", due:"2025-07-14" },
+  { id:"H002", subject:"English",         title:"Essay: My Favourite Season",         instructions:"Write a 300-word descriptive essay on your favourite season. Use at least five descriptive adjectives and include a concluding paragraph.", due:"2025-07-13" },
+  { id:"H003", subject:"Science",         title:"Light & Optics — Diagram Worksheet", instructions:"Draw and label ray diagrams for concave and convex lenses (Q1–Q8 of the worksheet distributed in class). Use a pencil and ruler.", due:"2025-07-15" },
+  { id:"H004", subject:"Social Studies",  title:"Map Work: India — Political",        instructions:"On the outline map provided, mark and label all state capitals. Colour each state with a different colour. Submit the coloured map on Monday.", due:"2025-07-14" },
+];
+
+// ─── Seed helpers ─────────────────────────────────────────────────────────────
+function seedAttendance(students) {
+  const today = new Date();
+  return students.map(s => {
+    const att = { ...s.attendance };
+    for (let i = 9; i >= 1; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().split("T")[0];
+      if (!att[key]) att[key] = Math.random() > 0.2 ? "present" : "absent";
+    }
+    return { ...s, attendance: att };
+  });
+}
+
+function loadLS(key) {
+  try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch { return null; }
+}
+function saveLS(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+// ─── Calc helpers ─────────────────────────────────────────────────────────────
+function calcGrade(pct) {
+  if (pct >= 90) return "A+";
+  if (pct >= 80) return "A";
+  if (pct >= 70) return "B";
+  if (pct >= 60) return "C";
+  if (pct >= 40) return "D";
+  return "F";
+}
+function calcStats(marks) {
+  const vals = SUBJECTS.map(s => Number(marks[s]) || 0);
+  const total = vals.reduce((a,b) => a+b, 0);
+  const max = SUBJECTS.length * 100;
+  const pct = Math.round((total / max) * 100);
+  return { total, max, pct, grade: calcGrade(pct), pass: vals.every(v => v >= 35) };
+}
+function calcAttendance(att) {
+  const days = Object.keys(att);
+  const present = days.filter(d => att[d] === "present").length;
+  const absent  = days.filter(d => att[d] === "absent").length;
+  const pct = days.length > 0 ? Math.round((present / days.length) * 100) : 0;
+  return { present, absent, total: days.length, pct };
+}
+function todayStr() { return new Date().toISOString().split("T")[0]; }
+
+function gradeColor(g) {
+  return { "A+":"text-emerald-600 dark:text-emerald-400", A:"text-green-600 dark:text-green-400", B:"text-blue-600 dark:text-blue-400", C:"text-yellow-600 dark:text-yellow-400", D:"text-orange-600 dark:text-orange-400", F:"text-red-600 dark:text-red-400" }[g] || "text-gray-600";
+}
+function gradeTag(g) {
+  return { "A+":"bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200", A:"bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200", B:"bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200", C:"bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200", D:"bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200", F:"bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" }[g] || "bg-gray-100 text-gray-700";
+}
+
+const SUBJECT_COLORS = {
+  "Mathematics":      "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
+  "Science":          "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
+  "English":          "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  "Social Studies":   "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+  "Computer Science": "bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200",
+};
+function subjectChip(sub) {
+  return SUBJECT_COLORS[sub] || "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300";
+}
+
+const TAG_META = {
+  exam:     { label:"Exam",     cls:"bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" },
+  event:    { label:"Event",    cls:"bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300" },
+  reminder: { label:"Reminder", cls:"bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300" },
+  general:  { label:"General",  cls:"bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" },
+};
+
+// ─── Shared input class ───────────────────────────────────────────────────────
+const INP = "w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800 outline-none transition-all";
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function Toast({ message, type, onDone }) {
+  useEffect(() => { const t = setTimeout(onDone, 2600); return () => clearTimeout(t); }, [onDone]);
+  const bg = type === "error" ? "bg-red-500" : type === "warn" ? "bg-amber-500" : "bg-indigo-600";
+  return (
+    <div className={`toast-enter fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-white text-sm font-medium shadow-xl ${bg}`}>
+      {message}
+    </div>
+  );
+}
+
+// ─── App Root ─────────────────────────────────────────────────────────────────
+function App() {
+  const [dark, setDark]           = useState(() => loadLS(LS_THEME) === "dark");
+  const [screen, setScreen]       = useState("welcome");
+  const [students, setStudents]   = useState(() => loadLS(LS_STUDENTS) || seedAttendance(DEMO_STUDENTS));
+  const [timetable, setTimetable] = useState(() => loadLS(LS_TIMETABLE) || DEMO_TIMETABLE);
+  const [announces, setAnnounces] = useState(() => loadLS(LS_ANNOUNCE)  || DEMO_ANNOUNCEMENTS);
+  const [homework, setHomework]   = useState(() => loadLS(LS_HOMEWORK)  || DEMO_HOMEWORK);
+  const [loggedStudent, setLoggedStudent] = useState(null);
+  const [toast, setToast]         = useState(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    saveLS(LS_THEME, dark ? "dark" : "light");
+  }, [dark]);
+
+  const updateStudents  = useCallback(v => { setStudents(v);  saveLS(LS_STUDENTS,  v); }, []);
+  const updateTimetable = useCallback(v => { setTimetable(v); saveLS(LS_TIMETABLE, v); }, []);
+  const updateAnnounces = useCallback(v => { setAnnounces(v); saveLS(LS_ANNOUNCE,  v); }, []);
+  const updateHomework  = useCallback(v => { setHomework(v);  saveLS(LS_HOMEWORK,  v); }, []);
+
+  const showToast = useCallback((message, type = "success") => {
+    setToast({ message, type, key: Date.now() });
+  }, []);
+
+  const logout = () => { setScreen("welcome"); setLoggedStudent(null); };
+
+  const resetDemo = () => {
+    if (!window.confirm("Reset all data to demo defaults? This cannot be undone.")) return;
+    const fresh = seedAttendance(DEMO_STUDENTS.map(s => ({ ...s, attendance: {} })));
+    updateStudents(fresh);
+    updateTimetable(DEMO_TIMETABLE);
+    updateAnnounces(DEMO_ANNOUNCEMENTS);
+    updateHomework(DEMO_HOMEWORK);
+    showToast("Demo data reset!", "warn");
+  };
+
+  const sharedProps = { timetable, updateTimetable, announces, updateAnnounces, homework, updateHomework, showToast };
+
+  return (
+    <div className="min-h-screen bg-amber-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors duration-300">
+      <Nav dark={dark} setDark={setDark} screen={screen} logout={logout} />
+      <main className="max-w-5xl mx-auto px-4 py-8">
+        {screen === "welcome"       && <WelcomeScreen setScreen={setScreen} />}
+        {screen === "teacher-login" && <TeacherLogin  setScreen={setScreen} showToast={showToast} />}
+        {screen === "student-login" && <StudentLogin  students={students} setLoggedStudent={setLoggedStudent} setScreen={setScreen} showToast={showToast} />}
+        {screen === "teacher"       && <TeacherWorkspace students={students} updateStudents={updateStudents} resetDemo={resetDemo} {...sharedProps} />}
+        {screen === "student"       && loggedStudent  && <StudentView student={students.find(s => s.id === loggedStudent.id) || loggedStudent} {...sharedProps} />}
+      </main>
+      {toast && <Toast key={toast.key} message={toast.message} type={toast.type} onDone={() => setToast(null)} />}
+    </div>
+  );
+}
+
+// ─── Nav ──────────────────────────────────────────────────────────────────────
+function Nav({ dark, setDark, screen, logout }) {
+  const showLogout = screen === "teacher" || screen === "student";
+  return (
+    <header className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm no-print">
+      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">🎓</span>
+          <span className="font-bold text-base sm:text-lg text-indigo-700 dark:text-indigo-400 tracking-tight">STUDENT'S REPORT</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {showLogout && (
+            <button onClick={logout} className="text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors font-medium">
+              {screen === "teacher" ? "⬅ Switch Role" : "⬅ Logout"}
+            </button>
+          )}
+          <button onClick={() => setDark(d => !d)} className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-lg" aria-label="Toggle theme">
+            {dark ? "☀️" : "🌙"}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+// ─── Welcome ──────────────────────────────────────────────────────────────────
+function WelcomeScreen({ setScreen }) {
+  return (
+    <div className="fade-in flex flex-col items-center justify-center min-h-[70vh] text-center gap-8">
+      <div>
+        <div className="text-6xl mb-4">🎒</div>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-indigo-700 dark:text-indigo-400 mb-2">STUDENT'S REPORT</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-base sm:text-lg">Marks · Attendance · Timetable · Homework · Announcements</p>
+      </div>
+      <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Who are you?</p>
+      <div className="flex flex-col sm:flex-row gap-4 w-full max-w-xs sm:max-w-sm">
+        <button onClick={() => setScreen("teacher-login")} className="flex-1 flex flex-col items-center gap-2 px-6 py-7 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-lg shadow-lg shadow-indigo-200 dark:shadow-indigo-900 transition-all">
+          <span className="text-4xl">👩‍🏫</span>Teacher
+        </button>
+        <button onClick={() => setScreen("student-login")} className="flex-1 flex flex-col items-center gap-2 px-6 py-7 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-lg shadow-lg shadow-emerald-200 dark:shadow-emerald-900 transition-all">
+          <span className="text-4xl">🧑‍🎓</span>Student
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Teacher Login ────────────────────────────────────────────────────────────
+function TeacherLogin({ setScreen, showToast }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [show, setShow] = useState(false);
+  const submit = e => {
+    e.preventDefault();
+    if (code === TEACHER_CODE) { setError(""); setScreen("teacher"); }
+    else setError("Incorrect code. If you are a student, please use Student Login below.");
+  };
+  return (
+    <div className="fade-in flex flex-col items-center justify-center min-h-[70vh]">
+      <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-lg p-8 border border-gray-100 dark:border-gray-800">
+        <div className="text-center mb-6">
+          <div className="text-5xl mb-2">🔐</div>
+          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Teacher Access</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Enter your access code to continue.</p>
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="relative">
+            <input type={show ? "text" : "password"} value={code} onChange={e => setCode(e.target.value)} placeholder="Enter access code" className={INP + " pr-12"} autoFocus />
+            <button type="button" onClick={() => setShow(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg">{show ? "🙈" : "👁️"}</button>
+          </div>
+          {error && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-xl p-3 text-sm">{error}</div>}
+          <button type="submit" className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Enter</button>
+        </form>
+        {error && <button onClick={() => setScreen("student-login")} className="mt-4 w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold transition-all shadow">🧑‍🎓 I am a Student</button>}
+        <button onClick={() => setScreen("welcome")} className="mt-3 w-full text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 py-2 transition-colors">← Back</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Student Login ────────────────────────────────────────────────────────────
+function StudentLogin({ students, setLoggedStudent, setScreen, showToast }) {
+  const [selectedId, setSelectedId] = useState("");
+  const [roll, setRoll] = useState("");
+  const [error, setError] = useState("");
+  const submit = e => {
+    e.preventDefault();
+    const student = students.find(s => s.id === selectedId);
+    if (!student) { setError("Please select your name."); return; }
+    if (student.roll !== roll.trim()) { setError("Roll number does not match. Please try again."); return; }
+    setError(""); setLoggedStudent(student); setScreen("student");
+  };
+  return (
+    <div className="fade-in flex flex-col items-center justify-center min-h-[70vh]">
+      <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-lg p-8 border border-gray-100 dark:border-gray-800">
+        <div className="text-center mb-6">
+          <div className="text-5xl mb-2">🧑‍🎓</div>
+          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Student Login</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Select your name and enter your Roll Number.</p>
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <select value={selectedId} onChange={e => setSelectedId(e.target.value)} className={INP}>
+            <option value="">— Select your name —</option>
+            {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.classSection})</option>)}
+          </select>
+          <input type="text" value={roll} onChange={e => setRoll(e.target.value)} placeholder="Enter your Roll Number" className={INP} />
+          {error && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-xl p-3 text-sm">{error}</div>}
+          <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold transition-all shadow">Login</button>
+        </form>
+        <button onClick={() => setScreen("welcome")} className="mt-3 w-full text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 py-2 transition-colors">← Back</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Shared Tab Bar ───────────────────────────────────────────────────────────
+function TabBar({ tabs, active, setActive }) {
+  return (
+    <div className="flex gap-1 mb-6 border-b border-gray-200 dark:border-gray-800 overflow-x-auto pb-px">
+      {tabs.map(t => (
+        <button key={t.key} onClick={() => setActive(t.key)}
+          className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl transition-colors border-b-2 whitespace-nowrap flex-shrink-0
+            ${active === t.key ? "border-indigo-600 text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950" : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Teacher Workspace ────────────────────────────────────────────────────────
+function TeacherWorkspace({ students, updateStudents, resetDemo, timetable, updateTimetable, announces, updateAnnounces, homework, updateHomework, showToast }) {
+  const [tab, setTab] = useState("marks");
+  const TABS = [
+    { key:"marks",        label:"📋 Marks & Reports" },
+    { key:"attendance",   label:"📅 Attendance" },
+    { key:"timetable",    label:"🕐 Timetable" },
+    { key:"announcements",label:"📢 Announcements" },
+    { key:"homework",     label:"📝 Homework" },
+  ];
+  return (
+    <div className="fade-in">
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold text-indigo-700 dark:text-indigo-400">Teacher Workspace</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Full access — view, edit, and manage all records.</p>
+        </div>
+        <button onClick={resetDemo} className="text-xs px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors font-medium">🔄 Reset Demo Data</button>
+      </div>
+      <TabBar tabs={TABS} active={tab} setActive={setTab} />
+      {tab === "marks"         && <MarksTab       students={students}  updateStudents={updateStudents}  showToast={showToast} />}
+      {tab === "attendance"    && <AttendanceTab  students={students}  updateStudents={updateStudents}  showToast={showToast} />}
+      {tab === "timetable"     && <TimetableTab   timetable={timetable} updateTimetable={updateTimetable} showToast={showToast} isTeacher={true} />}
+      {tab === "announcements" && <AnnouncementsTab announces={announces} updateAnnounces={updateAnnounces} showToast={showToast} isTeacher={true} />}
+      {tab === "homework"      && <HomeworkTab    homework={homework}   updateHomework={updateHomework}   showToast={showToast} isTeacher={true} />}
+    </div>
+  );
+}
+
+// ─── Marks Tab ────────────────────────────────────────────────────────────────
+function MarksTab({ students, updateStudents, showToast }) {
+  const [search, setSearch]         = useState("");
+  const [editing, setEditing]       = useState(null);
+  const [printStudent, setPrint]    = useState(null);
+  const [addingNew, setAddingNew]   = useState(false);
+
+  const filtered = students.filter(s =>
+    s.name.toLowerCase().includes(search.toLowerCase()) || s.roll.includes(search)
+  );
+  const removeStudent = id => {
+    if (!window.confirm("Remove this student permanently?")) return;
+    updateStudents(students.filter(s => s.id !== id));
+    showToast("Student removed.", "warn");
+  };
+
+  if (printStudent) return <PrintableReport student={printStudent} onBack={() => setPrint(null)} />;
+  if (editing) return <EditMarks student={editing} onSave={upd => { updateStudents(students.map(s => s.id===upd.id?upd:s)); setEditing(null); showToast("Marks saved! ✅"); }} onCancel={() => setEditing(null)} showToast={showToast} />;
+  if (addingNew) return <AddStudent onSave={ns => { updateStudents([...students, ns]); setAddingNew(false); showToast("New student added! 🎉"); }} onCancel={() => setAddingNew(false)} />;
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search by name or roll number…" className={INP + " flex-1"} />
+        <button onClick={() => setAddingNew(true)} className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm transition-all shadow flex-shrink-0">+ Add Student</button>
+      </div>
+      <div className="grid gap-4">
+        {filtered.length === 0 && <p className="text-center text-gray-400 dark:text-gray-500 py-10">No students found.</p>}
+        {filtered.map(s => {
+          const { pct, grade, pass, total, max } = calcStats(s.marks);
+          return (
+            <div key={s.id} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5 hover:shadow-md transition-shadow">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-base text-gray-800 dark:text-gray-100">{s.name}</span>
+                    <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">Roll {s.roll}</span>
+                    <span className="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">{s.classSection}</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {SUBJECTS.map(sub => <span key={sub} className="text-xs text-gray-500 dark:text-gray-400"><span className="font-medium text-gray-700 dark:text-gray-300">{sub.split(" ")[0]}:</span> {s.marks[sub]??'—'}/100</span>)}
+                  </div>
+                  <div className="mt-2 flex items-center gap-3 flex-wrap text-sm">
+                    <span className="text-gray-600 dark:text-gray-400">Total: <strong>{total}/{max}</strong></span>
+                    <span className="text-gray-600 dark:text-gray-400">{pct}%</span>
+                    <span className={`font-bold text-sm px-2.5 py-0.5 rounded-full ${gradeTag(grade)}`}>{grade}</span>
+                    <span className={`font-bold text-sm ${pass?"text-emerald-600 dark:text-emerald-400":"text-red-600 dark:text-red-400"}`}>{pass?"✓ Pass":"✗ Fail"}</span>
+                    {s.reportCard && <span className="text-xs text-teal-600 dark:text-teal-400">📎 Report uploaded</span>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 flex-shrink-0">
+                  <button onClick={() => setEditing(s)} className="px-3 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-900 dark:hover:bg-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors">✏️ Edit</button>
+                  <button onClick={() => setPrint(s)}    className="px-3 py-1.5 rounded-lg bg-teal-100   hover:bg-teal-200   dark:bg-teal-900   dark:hover:bg-teal-800   text-teal-700   dark:text-teal-300   text-xs font-semibold transition-colors">🖨️ Report Card</button>
+                  <button onClick={() => removeStudent(s.id)} className="px-3 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:hover:bg-red-800 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors">🗑️ Remove</button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Edit Marks ───────────────────────────────────────────────────────────────
+function EditMarks({ student, onSave, onCancel, showToast }) {
+  const [marks, setMarks]     = useState({ ...student.marks });
+  const [remarks, setRemarks] = useState(student.remarks || "");
+  const [fileName, setFN]     = useState(student.reportCard?.name || "");
+  const [fileData, setFD]     = useState(student.reportCard?.data || null);
+  const fileRef = useRef();
+  const stats = calcStats(marks);
+  const setMark = (sub, val) => { const n = val===""?"":Math.max(0,Math.min(100,Number(val))); setMarks(m=>({...m,[sub]:n})); };
+  const handleFile = e => {
+    const file = e.target.files[0]; if (!file) return;
+    if (file.size > 5*1024*1024) { showToast("File too large (max 5 MB).", "error"); return; }
+    const r = new FileReader();
+    r.onload = ev => { setFD(ev.target.result); setFN(file.name); };
+    r.readAsDataURL(file);
+  };
+  const save = () => {
+    for (const sub of SUBJECTS) { const v=marks[sub]; if(v===""||v==null) { showToast(`Please enter marks for ${sub}.`,"error"); return; } }
+    onSave({ ...student, marks, remarks, reportCard: fileData ? { name:fileName, data:fileData } : student.reportCard });
+  };
+  return (
+    <div className="fade-in">
+      <button onClick={onCancel} className="mb-4 text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Back to list</button>
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 max-w-xl">
+        <div className="mb-5">
+          <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">{student.name}</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Roll {student.roll} · {student.classSection}</p>
+        </div>
+        <div className="grid gap-3 mb-5">
+          {SUBJECTS.map(sub => (
+            <div key={sub} className="flex items-center gap-3">
+              <label className="w-36 text-sm font-medium text-gray-700 dark:text-gray-300 flex-shrink-0">{sub}</label>
+              <input type="number" min="0" max="100" value={marks[sub]??""} onChange={e=>setMark(sub,e.target.value)} className="w-24 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-center font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800 outline-none transition-all" />
+              <span className="text-xs text-gray-400">/100</span>
+            </div>
+          ))}
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 mb-5 flex flex-wrap gap-4 text-sm">
+          <span>Total: <strong>{stats.total}/{stats.max}</strong></span>
+          <span>Pct: <strong>{stats.pct}%</strong></span>
+          <span className={`font-bold px-2 py-0.5 rounded-full text-xs ${gradeTag(stats.grade)}`}>Grade {stats.grade}</span>
+          <span className={`font-bold ${stats.pass?"text-emerald-600 dark:text-emerald-400":"text-red-600 dark:text-red-400"}`}>{stats.pass?"✓ Pass":"✗ Fail"}</span>
+        </div>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Teacher Remarks</label>
+          <textarea value={remarks} onChange={e=>setRemarks(e.target.value)} rows={3} className={INP + " resize-none"} placeholder="Enter remarks…" />
+        </div>
+        <div className="mb-5">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Upload Report Card (PDF/Image, max 5 MB)</label>
+          <div className="flex items-center gap-3 flex-wrap">
+            <input ref={fileRef} type="file" accept="application/pdf,image/*" onChange={handleFile} className="hidden" />
+            <button type="button" onClick={()=>fileRef.current.click()} className="px-4 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 hover:border-indigo-400 text-sm text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">📎 Choose File</button>
+            {fileName && <span className="text-xs text-teal-600 dark:text-teal-400 font-medium">✓ {fileName}</span>}
+            {!fileName && student.reportCard && <span className="text-xs text-gray-400">Already uploaded: {student.reportCard.name}</span>}
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={save} className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Save Changes</button>
+          <button onClick={onCancel} className="px-5 py-3 rounded-xl border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm font-medium transition-colors">Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Add Student ──────────────────────────────────────────────────────────────
+function AddStudent({ onSave, onCancel }) {
+  const [name,setName]=useState(""); const [roll,setRoll]=useState(""); const [cls,setCls]=useState("");
+  const [marks,setMarks]=useState(Object.fromEntries(SUBJECTS.map(s=>[s,0]))); const [error,setError]=useState("");
+  const setMark=(sub,val)=>{ const n=val===""?0:Math.max(0,Math.min(100,Number(val))); setMarks(m=>({...m,[sub]:n})); };
+  const save=()=>{
+    if(!name.trim()){setError("Please enter student name.");return;}
+    if(!roll.trim()){setError("Please enter roll number.");return;}
+    if(!cls.trim()){setError("Please enter class/section.");return;}
+    setError("");
+    onSave({ id:"S"+Date.now(), name:name.trim(), roll:roll.trim(), classSection:cls.trim(), marks, remarks:"", reportCard:null, attendance:{} });
+  };
+  return (
+    <div className="fade-in">
+      <button onClick={onCancel} className="mb-4 text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Back to list</button>
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 max-w-xl">
+        <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-5">Add New Student</h3>
+        <div className="grid gap-3 mb-4">
+          <input value={name} onChange={e=>setName(e.target.value)} placeholder="Full Name" className={INP} />
+          <div className="flex gap-3">
+            <input value={roll} onChange={e=>setRoll(e.target.value)} placeholder="Roll Number" className={INP} />
+            <input value={cls}  onChange={e=>setCls(e.target.value)}  placeholder="Class (e.g. 10-A)" className={INP} />
+          </div>
+        </div>
+        <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Initial Marks</p>
+        <div className="grid gap-2 mb-5">
+          {SUBJECTS.map(sub=>(
+            <div key={sub} className="flex items-center gap-3">
+              <label className="w-36 text-sm text-gray-700 dark:text-gray-300 flex-shrink-0">{sub}</label>
+              <input type="number" min="0" max="100" value={marks[sub]} onChange={e=>setMark(sub,e.target.value)} className="w-20 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-center font-mono focus:border-indigo-500 outline-none transition-all" />
+              <span className="text-xs text-gray-400">/100</span>
+            </div>
+          ))}
+        </div>
+        {error && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{error}</p>}
+        <div className="flex gap-3">
+          <button onClick={save} className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Add Student</button>
+          <button onClick={onCancel} className="px-5 py-3 rounded-xl border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm font-medium transition-colors">Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Printable Report Card ────────────────────────────────────────────────────
+function PrintableReport({ student, onBack }) {
+  const stats = calcStats(student.marks);
+  const att   = calcAttendance(student.attendance);
+  const today = new Date().toLocaleDateString("en-IN", { year:"numeric", month:"long", day:"numeric" });
+  return (
+    <div className="fade-in">
+      <div className="no-print flex gap-3 mb-5 flex-wrap">
+        <button onClick={onBack} className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Back</button>
+        <button onClick={() => window.print()} className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-all">🖨️ Print / Save PDF</button>
+        {student.reportCard && <a href={student.reportCard.data} download={student.reportCard.name} className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-all">⬇️ Download Uploaded File</a>}
+      </div>
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 shadow-lg p-8 max-w-2xl mx-auto">
+        <div className="text-center border-b-2 border-indigo-100 dark:border-indigo-800 pb-5 mb-5">
+          <div className="text-4xl mb-1">🎓</div>
+          <h1 className="text-2xl font-extrabold text-indigo-700 dark:text-indigo-400">STUDENT'S REPORT</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Academic Report Card</p>
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm mb-6">
+          <div><span className="font-semibold text-gray-600 dark:text-gray-400">Name:</span> <span className="font-bold text-gray-900 dark:text-gray-100">{student.name}</span></div>
+          <div><span className="font-semibold text-gray-600 dark:text-gray-400">Roll No:</span> <span className="text-gray-900 dark:text-gray-100">{student.roll}</span></div>
+          <div><span className="font-semibold text-gray-600 dark:text-gray-400">Class:</span> <span className="text-gray-900 dark:text-gray-100">{student.classSection}</span></div>
+          <div><span className="font-semibold text-gray-600 dark:text-gray-400">Date:</span> <span className="text-gray-900 dark:text-gray-100">{today}</span></div>
+        </div>
+        <table className="w-full text-sm mb-6 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+          <thead><tr className="bg-indigo-50 dark:bg-indigo-950"><th className="text-left px-4 py-2.5 font-semibold">Subject</th><th className="text-center px-4 py-2.5 font-semibold">Marks</th><th className="text-center px-4 py-2.5 font-semibold">Out of</th><th className="text-center px-4 py-2.5 font-semibold">Grade</th></tr></thead>
+          <tbody>
+            {SUBJECTS.map((sub,i) => { const m=Number(student.marks[sub])||0; const g=calcGrade(m); return (
+              <tr key={sub} className={i%2===0?"bg-white dark:bg-gray-900":"bg-gray-50 dark:bg-gray-800"}>
+                <td className="px-4 py-2">{sub}</td><td className="px-4 py-2 text-center font-bold">{m}</td><td className="px-4 py-2 text-center text-gray-500">100</td>
+                <td className="px-4 py-2 text-center"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${gradeTag(g)}`}>{g}</span></td>
+              </tr>); })}
+          </tbody>
+          <tfoot><tr className="bg-indigo-50 dark:bg-indigo-950 font-bold"><td className="px-4 py-2.5">Total</td><td className="px-4 py-2.5 text-center text-indigo-700 dark:text-indigo-300">{stats.total}</td><td className="px-4 py-2.5 text-center text-gray-500">{stats.max}</td><td className="px-4 py-2.5 text-center"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${gradeTag(stats.grade)}`}>{stats.grade}</span></td></tr></tfoot>
+        </table>
+        <div className="grid grid-cols-3 gap-4 mb-5 text-center">
+          <div className="bg-indigo-50 dark:bg-indigo-950 rounded-xl p-3"><p className="text-xs text-gray-500 mb-0.5">Percentage</p><p className="text-xl font-extrabold text-indigo-700 dark:text-indigo-400">{stats.pct}%</p></div>
+          <div className={`rounded-xl p-3 ${stats.pass?"bg-emerald-50 dark:bg-emerald-950":"bg-red-50 dark:bg-red-950"}`}><p className="text-xs text-gray-500 mb-0.5">Result</p><p className={`text-xl font-extrabold ${stats.pass?"text-emerald-700 dark:text-emerald-400":"text-red-700 dark:text-red-400"}`}>{stats.pass?"PASS":"FAIL"}</p></div>
+          <div className="bg-teal-50 dark:bg-teal-950 rounded-xl p-3"><p className="text-xs text-gray-500 mb-0.5">Attendance</p><p className="text-xl font-extrabold text-teal-700 dark:text-teal-400">{att.pct}%</p></div>
+        </div>
+        {student.remarks && (
+          <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm">
+            <p className="font-semibold text-amber-800 dark:text-amber-300 mb-1">Teacher's Remarks</p>
+            <p className="text-gray-700 dark:text-gray-300 italic">"{student.remarks}"</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Attendance Tab ───────────────────────────────────────────────────────────
+function AttendanceTab({ students, updateStudents, showToast }) {
+  const [date, setDate] = useState(todayStr());
+  const mark = (sid, status) => {
+    updateStudents(students.map(s => s.id!==sid?s:{ ...s, attendance:{...s.attendance,[date]:status} }));
+    showToast(`Attendance updated! ${status==="present"?"✅":"❌"}`);
+  };
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+        <label className="font-semibold text-gray-700 dark:text-gray-300 text-sm flex-shrink-0">📅 Date:</label>
+        <input type="date" value={date} max={todayStr()} onChange={e=>setDate(e.target.value)} className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800 outline-none transition-all" />
+        <span className="text-sm text-gray-500 dark:text-gray-400">{new Date(date+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</span>
+      </div>
+      <div className="grid gap-3">
+        {students.map(s => {
+          const status = s.attendance[date];
+          const att = calcAttendance(s.attendance);
+          return (
+            <div key={s.id} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-4 hover:shadow-md transition-shadow">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-gray-800 dark:text-gray-100">{s.name}</span>
+                    <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">Roll {s.roll}</span>
+                    <span className="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">{s.classSection}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Overall: <span className="font-medium text-emerald-600 dark:text-emerald-400">{att.present} Present</span> · <span className="font-medium text-red-600 dark:text-red-400">{att.absent} Absent</span> · <span className="font-medium text-indigo-600 dark:text-indigo-400">{att.pct}%</span>
+                  </div>
+                </div>
+                <div className="flex gap-2 flex-shrink-0">
+                  <button onClick={()=>mark(s.id,"present")} className={`w-14 h-12 rounded-xl text-xl font-bold transition-all border-2 ${status==="present"?"bg-emerald-500 border-emerald-600 text-white shadow-md scale-105":"bg-emerald-50 dark:bg-emerald-950 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900"}`} title="Mark Present">✓</button>
+                  <button onClick={()=>mark(s.id,"absent")}  className={`w-14 h-12 rounded-xl text-xl font-bold transition-all border-2 ${status==="absent"?"bg-red-500 border-red-600 text-white shadow-md scale-105":"bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900"}`}    title="Mark Absent">✗</button>
+                  {status && <span className={`self-center text-xs font-bold px-3 py-1.5 rounded-full ${status==="present"?"bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300":"bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300"}`}>{status.charAt(0).toUpperCase()+status.slice(1)}</span>}
+                  {!status && <span className="self-center text-xs text-gray-400 dark:text-gray-500 px-2">Not marked</span>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── TIMETABLE TAB ────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+const BLANK_SLOT = { day:"Monday", timeStart:"08:00", timeEnd:"08:45", subject:"Mathematics", teacher:"", room:"" };
+
+function TimetableTab({ timetable, updateTimetable, showToast, isTeacher }) {
+  const [activeDay, setActiveDay] = useState(() => {
+    const dn = new Date().getDay();
+    return DAYS[dn === 0 ? 0 : dn - 1] || "Monday";
+  });
+  const [editing, setEditing]   = useState(null); // null | "new" | slot object
+  const [form, setForm]         = useState(BLANK_SLOT);
+
+  const daySlots = timetable
+    .filter(s => s.day === activeDay)
+    .sort((a,b) => a.timeStart.localeCompare(b.timeStart));
+
+  const openAdd = () => { setForm({ ...BLANK_SLOT, day: activeDay }); setEditing("new"); };
+  const openEdit = slot => { setForm({ ...slot }); setEditing(slot); };
+
+  const saveSlot = () => {
+    if (!form.timeStart || !form.timeEnd || !form.subject) { showToast("Please fill time and subject.", "error"); return; }
+    if (form.timeEnd <= form.timeStart) { showToast("End time must be after start time.", "error"); return; }
+    if (editing === "new") {
+      updateTimetable([...timetable, { ...form, id:"T"+Date.now() }]);
+      showToast("Slot added! 🕐");
+    } else {
+      updateTimetable(timetable.map(s => s.id===editing.id ? { ...form, id:editing.id } : s));
+      showToast("Slot updated! ✅");
+    }
+    setEditing(null);
+  };
+
+  const removeSlot = id => {
+    if (!window.confirm("Remove this time slot?")) return;
+    updateTimetable(timetable.filter(s => s.id !== id));
+    showToast("Slot removed.", "warn");
+  };
+
+  if (editing !== null) {
+    return (
+      <div className="fade-in">
+        <button onClick={() => setEditing(null)} className="mb-4 text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Back to timetable</button>
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 max-w-lg">
+          <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-5">{editing==="new" ? "Add Time Slot" : "Edit Time Slot"}</h3>
+          <div className="grid gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Day</label>
+              <select value={form.day} onChange={e=>setForm(f=>({...f,day:e.target.value}))} className={INP}>
+                {DAYS.map(d=><option key={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Time</label>
+                <input type="time" value={form.timeStart} onChange={e=>setForm(f=>({...f,timeStart:e.target.value}))} className={INP} />
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End Time</label>
+                <input type="time" value={form.timeEnd} onChange={e=>setForm(f=>({...f,timeEnd:e.target.value}))} className={INP} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subject</label>
+              <select value={form.subject} onChange={e=>setForm(f=>({...f,subject:e.target.value}))} className={INP}>
+                {SUBJECTS.map(s=><option key={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Teacher Name</label>
+              <input value={form.teacher} onChange={e=>setForm(f=>({...f,teacher:e.target.value}))} placeholder="e.g. Mr. Kapoor" className={INP} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Room / Location</label>
+              <input value={form.room} onChange={e=>setForm(f=>({...f,room:e.target.value}))} placeholder="e.g. Room 12, Lab 1" className={INP} />
+            </div>
+          </div>
+          <div className="flex gap-3 mt-5">
+            <button onClick={saveSlot} className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Save Slot</button>
+            <button onClick={()=>setEditing(null)} className="px-5 py-3 rounded-xl border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm font-medium transition-colors">Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm uppercase tracking-wide">Weekly Timetable</h3>
+        {isTeacher && <button onClick={openAdd} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-bold transition-all shadow">+ Add Slot</button>}
+      </div>
+
+      {/* Day tabs */}
+      <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1">
+        {DAYS.map(d => (
+          <button key={d} onClick={() => setActiveDay(d)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 transition-colors border ${activeDay===d?"bg-indigo-600 text-white border-indigo-600":"border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"}`}>
+            {d}
+          </button>
+        ))}
+      </div>
+
+      {daySlots.length === 0 && (
+        <div className="text-center py-14 text-gray-400 dark:text-gray-500">
+          <div className="text-4xl mb-2">📭</div>
+          <p>No classes scheduled for {activeDay}.</p>
+          {isTeacher && <button onClick={openAdd} className="mt-3 text-indigo-600 dark:text-indigo-400 text-sm hover:underline">+ Add a slot</button>}
+        </div>
+      )}
+
+      <div className="grid gap-3">
+        {daySlots.map(slot => (
+          <div key={slot.id} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-4 hover:shadow-md transition-shadow flex items-start gap-4">
+            {/* Time column */}
+            <div className="flex-shrink-0 w-20 text-center bg-indigo-50 dark:bg-indigo-950 rounded-xl py-2 px-1">
+              <p className="text-xs font-bold text-indigo-700 dark:text-indigo-400">{slot.timeStart}</p>
+              <p className="text-xs text-gray-400 my-0.5">↓</p>
+              <p className="text-xs font-bold text-indigo-700 dark:text-indigo-400">{slot.timeEnd}</p>
+            </div>
+            {/* Info */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${subjectChip(slot.subject)}`}>{slot.subject}</span>
+                {slot.room && <span className="text-xs text-gray-500 dark:text-gray-400">📍 {slot.room}</span>}
+              </div>
+              {slot.teacher && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">👤 {slot.teacher}</p>}
+            </div>
+            {isTeacher && (
+              <div className="flex gap-2 flex-shrink-0">
+                <button onClick={()=>openEdit(slot)} className="px-2.5 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-900 dark:hover:bg-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors">✏️</button>
+                <button onClick={()=>removeSlot(slot.id)} className="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:hover:bg-red-800 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors">🗑️</button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── ANNOUNCEMENTS TAB ────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+const BLANK_ANN = { title:"", message:"", date: todayStr(), tag:"general" };
+
+function AnnouncementsTab({ announces, updateAnnounces, showToast, isTeacher }) {
+  const [adding, setAdding]   = useState(false);
+  const [form, setForm]       = useState(BLANK_ANN);
+  const [formErr, setFormErr] = useState("");
+
+  const sorted = [...announces].sort((a,b) => b.date.localeCompare(a.date));
+
+  const save = () => {
+    if (!form.title.trim()) { setFormErr("Title is required."); return; }
+    if (!form.message.trim()) { setFormErr("Message is required."); return; }
+    setFormErr("");
+    updateAnnounces([{ ...form, id:"A"+Date.now(), title:form.title.trim(), message:form.message.trim() }, ...announces]);
+    setAdding(false);
+    setForm(BLANK_ANN);
+    showToast("Announcement posted! 📢");
+  };
+
+  const remove = id => {
+    if (!window.confirm("Delete this announcement?")) return;
+    updateAnnounces(announces.filter(a => a.id !== id));
+    showToast("Announcement deleted.", "warn");
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
+        <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm uppercase tracking-wide">Announcements</h3>
+        {isTeacher && !adding && (
+          <button onClick={() => { setForm({ ...BLANK_ANN, date: todayStr() }); setAdding(true); }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-bold transition-all shadow">
+            + New Announcement
+          </button>
+        )}
+      </div>
+
+      {/* Add form */}
+      {isTeacher && adding && (
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-indigo-200 dark:border-indigo-800 shadow-sm p-5 mb-5 fade-in">
+          <h4 className="font-bold text-gray-800 dark:text-gray-100 mb-4">New Announcement</h4>
+          <div className="grid gap-3">
+            <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="Title *" className={INP} />
+            <textarea value={form.message} onChange={e=>setForm(f=>({...f,message:e.target.value}))} placeholder="Message *" rows={4} className={INP + " resize-none"} />
+            <div className="flex gap-3 flex-wrap">
+              <div className="flex-1 min-w-32">
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Date</label>
+                <input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} className={INP} />
+              </div>
+              <div className="flex-1 min-w-32">
+                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Tag</label>
+                <select value={form.tag} onChange={e=>setForm(f=>({...f,tag:e.target.value}))} className={INP}>
+                  <option value="general">General</option>
+                  <option value="exam">Exam</option>
+                  <option value="event">Event</option>
+                  <option value="reminder">Reminder</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          {formErr && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{formErr}</p>}
+          <div className="flex gap-3 mt-4">
+            <button onClick={save} className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Post</button>
+            <button onClick={() => { setAdding(false); setFormErr(""); }} className="px-5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm font-medium transition-colors">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {sorted.length === 0 && (
+        <div className="text-center py-14 text-gray-400 dark:text-gray-500">
+          <div className="text-4xl mb-2">📭</div>
+          <p>No announcements yet.</p>
+        </div>
+      )}
+
+      <div className="grid gap-4">
+        {sorted.map(a => {
+          const tm = TAG_META[a.tag] || TAG_META.general;
+          return (
+            <div key={a.id} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5 hover:shadow-md transition-shadow">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${tm.cls}`}>{tm.label}</span>
+                    <span className="text-xs text-gray-400 dark:text-gray-500">{new Date(a.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span>
+                  </div>
+                  <h4 className="font-bold text-gray-900 dark:text-gray-100 text-base">{a.title}</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">{a.message}</p>
+                </div>
+                {isTeacher && (
+                  <button onClick={() => remove(a.id)} className="flex-shrink-0 px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:hover:bg-red-800 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors">🗑️</button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── HOMEWORK TAB ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+const BLANK_HW = { subject:"Mathematics", title:"", instructions:"", due:"" };
+
+function HomeworkTab({ homework, updateHomework, showToast, isTeacher }) {
+  const [editing, setEditing]   = useState(null); // null | "new" | hw object
+  const [form, setForm]         = useState(BLANK_HW);
+  const [formErr, setFormErr]   = useState("");
+  const [filter, setFilter]     = useState("all");
+
+  const today = todayStr();
+  const displayList = [...homework]
+    .filter(h => filter === "all" || h.subject === filter)
+    .sort((a,b) => a.due.localeCompare(b.due));
+
+  const openAdd  = () => { setForm({ ...BLANK_HW, due: "" }); setFormErr(""); setEditing("new"); };
+  const openEdit = hw => { setForm({ ...hw }); setFormErr(""); setEditing(hw); };
+
+  const save = () => {
+    if (!form.title.trim()) { setFormErr("Title is required."); return; }
+    if (!form.due)          { setFormErr("Due date is required."); return; }
+    setFormErr("");
+    if (editing === "new") {
+      updateHomework([...homework, { ...form, id:"H"+Date.now(), title:form.title.trim(), instructions:form.instructions.trim() }]);
+      showToast("Homework added! 📝");
+    } else {
+      updateHomework(homework.map(h => h.id===editing.id ? { ...form, id:editing.id, title:form.title.trim(), instructions:form.instructions.trim() } : h));
+      showToast("Homework updated! ✅");
+    }
+    setEditing(null);
+  };
+
+  const remove = id => {
+    if (!window.confirm("Delete this homework?")) return;
+    updateHomework(homework.filter(h => h.id !== id));
+    showToast("Homework deleted.", "warn");
+  };
+
+  if (editing !== null) {
+    return (
+      <div className="fade-in">
+        <button onClick={() => setEditing(null)} className="mb-4 text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Back to homework</button>
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 max-w-lg">
+          <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-5">{editing==="new"?"Add Homework":"Edit Homework"}</h3>
+          <div className="grid gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subject</label>
+              <select value={form.subject} onChange={e=>setForm(f=>({...f,subject:e.target.value}))} className={INP}>
+                {SUBJECTS.map(s=><option key={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title *</label>
+              <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="e.g. Chapter 5 Exercise" className={INP} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Instructions / Details</label>
+              <textarea value={form.instructions} onChange={e=>setForm(f=>({...f,instructions:e.target.value}))} placeholder="Describe what students need to do…" rows={4} className={INP + " resize-none"} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Due Date *</label>
+              <input type="date" value={form.due} onChange={e=>setForm(f=>({...f,due:e.target.value}))} className={INP} />
+            </div>
+          </div>
+          {formErr && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{formErr}</p>}
+          <div className="flex gap-3 mt-5">
+            <button onClick={save} className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition-all shadow">Save</button>
+            <button onClick={() => setEditing(null)} className="px-5 py-3 rounded-xl border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm font-medium transition-colors">Cancel</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm uppercase tracking-wide">Homework Assignments</h3>
+        {isTeacher && <button onClick={openAdd} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-bold transition-all shadow">+ Add Homework</button>}
+      </div>
+
+      {/* Subject filter */}
+      <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1">
+        <button onClick={() => setFilter("all")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 border transition-colors ${filter==="all"?"bg-indigo-600 text-white border-indigo-600":"border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"}`}>All</button>
+        {SUBJECTS.map(s => (
+          <button key={s} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 border transition-colors ${filter===s?"bg-indigo-600 text-white border-indigo-600":"border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"}`}>{s}</button>
+        ))}
+      </div>
+
+      {displayList.length === 0 && (
+        <div className="text-center py-14 text-gray-400 dark:text-gray-500">
+          <div className="text-4xl mb-2">📭</div>
+          <p>No homework assignments{filter!=="all" ? ` for ${filter}` : ""} yet.</p>
+          {isTeacher && <button onClick={openAdd} className="mt-3 text-indigo-600 dark:text-indigo-400 text-sm hover:underline">+ Add one</button>}
+        </div>
+      )}
+
+      <div className="grid gap-4">
+        {displayList.map(h => {
+          const isOverdue = h.due < today;
+          const isDueSoon = !isOverdue && h.due <= new Date(Date.now() + 2*86400000).toISOString().split("T")[0];
+          return (
+            <div key={h.id} className={`bg-white dark:bg-gray-900 rounded-2xl border shadow-sm p-5 hover:shadow-md transition-shadow ${isOverdue?"border-red-200 dark:border-red-800":isDueSoon?"border-amber-200 dark:border-amber-700":"border-gray-100 dark:border-gray-800"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${subjectChip(h.subject)}`}>{h.subject}</span>
+                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${isOverdue?"bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300":isDueSoon?"bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300":"bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"}`}>
+                      {isOverdue ? "⚠️ Overdue" : isDueSoon ? "⏰ Due soon" : "📅 Due"}: {new Date(h.due+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-gray-900 dark:text-gray-100 text-base">{h.title}</h4>
+                  {h.instructions && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">{h.instructions}</p>}
+                </div>
+                {isTeacher && (
+                  <div className="flex gap-2 flex-shrink-0">
+                    <button onClick={() => openEdit(h)} className="px-2.5 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-900 dark:hover:bg-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors">✏️</button>
+                    <button onClick={() => remove(h.id)} className="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:hover:bg-red-800 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors">🗑️</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── STUDENT VIEW ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+function StudentView({ student, timetable, announces, homework, showToast }) {
+  const stats = calcStats(student.marks);
+  const att   = calcAttendance(student.attendance);
+  const [tab, setTab] = useState("marks");
+  const [printView, setPrintView] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const TABS = [
+    { key:"marks",         label:"📊 My Marks" },
+    { key:"attendance",    label:"📅 Attendance" },
+    { key:"timetable",     label:"🕐 Timetable" },
+    { key:"announcements", label:"📢 Notices" },
+    { key:"homework",      label:"📝 Homework" },
+  ];
+
+  if (printView) return <PrintableReport student={student} onBack={() => setPrintView(false)} />;
+
+  const sortedDates = Object.keys(student.attendance).sort((a,b) => b.localeCompare(a));
+
+  return (
+    <div className="fade-in max-w-2xl mx-auto">
+      {/* Profile card */}
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 mb-5">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="text-2xl font-extrabold text-gray-900 dark:text-gray-100">{student.name}</h2>
+            <div className="flex gap-2 mt-1 flex-wrap">
+              <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2.5 py-1 rounded-full">Roll No: {student.roll}</span>
+              <span className="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">Class: {student.classSection}</span>
+            </div>
+          </div>
+          <button onClick={() => setPrintView(true)} className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 active:scale-95 text-white text-sm font-semibold transition-all shadow">🖨️ Report Card</button>
+        </div>
+      </div>
+
+      <TabBar tabs={TABS} active={tab} setActive={setTab} />
+
+      {/* ── My Marks ── */}
+      {tab === "marks" && (
+        <div className="fade-in">
+          <div className="grid grid-cols-3 gap-3 mb-5">
+            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-4 text-center">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Percentage</p>
+              <p className={`text-2xl font-extrabold ${gradeColor(stats.grade)}`}>{stats.pct}%</p>
+            </div>
+            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-4 text-center">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Grade</p>
+              <p className={`text-2xl font-extrabold ${gradeColor(stats.grade)}`}>{stats.grade}</p>
+            </div>
+            <div className={`rounded-2xl border shadow-sm p-4 text-center ${stats.pass?"bg-emerald-50 dark:bg-emerald-950 border-emerald-100 dark:border-emerald-900":"bg-red-50 dark:bg-red-950 border-red-100 dark:border-red-900"}`}>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Result</p>
+              <p className={`text-2xl font-extrabold ${stats.pass?"text-emerald-600 dark:text-emerald-400":"text-red-600 dark:text-red-400"}`}>{stats.pass?"PASS":"FAIL"}</p>
+            </div>
+          </div>
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 mb-5">
+            <h3 className="font-bold text-gray-800 dark:text-gray-100 mb-4 text-sm uppercase tracking-wide">Subject Marks</h3>
+            <div className="space-y-3">
+              {SUBJECTS.map(sub => {
+                const m = Number(student.marks[sub]) || 0;
+                const g = calcGrade(m);
+                return (
+                  <div key={sub} className="flex items-center gap-3">
+                    <span className="w-36 text-sm text-gray-700 dark:text-gray-300 flex-shrink-0">{sub}</span>
+                    <div className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-full h-2.5 overflow-hidden">
+                      <div className={`h-2.5 rounded-full transition-all ${m>=75?"bg-emerald-500":m>=50?"bg-blue-500":m>=35?"bg-amber-500":"bg-red-500"}`} style={{width:`${m}%`}} />
+                    </div>
+                    <span className="w-10 text-right font-bold text-sm text-gray-800 dark:text-gray-100">{m}</span>
+                    <span className={`w-7 text-xs font-bold px-1.5 py-0.5 rounded-full text-center ${gradeTag(g)}`}>{g}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-sm">
+              <span className="text-gray-600 dark:text-gray-400">Total</span>
+              <span className="font-bold text-gray-900 dark:text-gray-100">{stats.total} / {stats.max}</span>
+            </div>
+          </div>
+          {student.remarks && (
+            <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 mb-5">
+              <p className="font-semibold text-amber-800 dark:text-amber-300 text-sm mb-1">Teacher's Remarks</p>
+              <p className="text-gray-700 dark:text-gray-300 italic text-sm">"{student.remarks}"</p>
+            </div>
+          )}
+          {student.reportCard && (
+            <div className="bg-teal-50 dark:bg-teal-950 border border-teal-200 dark:border-teal-800 rounded-2xl p-5 flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <p className="font-semibold text-teal-800 dark:text-teal-300 text-sm">Report Card Uploaded</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{student.reportCard.name}</p>
+              </div>
+              <a href={student.reportCard.data} download={student.reportCard.name} className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-all shadow">⬇️ Download</a>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Attendance ── */}
+      {tab === "attendance" && (
+        <div className="fade-in">
+          <div className="grid grid-cols-3 gap-3 text-center mb-5">
+            <div className="bg-emerald-50 dark:bg-emerald-950 rounded-2xl p-4 border border-emerald-100 dark:border-emerald-900">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Present</p>
+              <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{att.present}</p>
+            </div>
+            <div className="bg-red-50 dark:bg-red-950 rounded-2xl p-4 border border-red-100 dark:border-red-900">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Absent</p>
+              <p className="text-2xl font-extrabold text-red-600 dark:text-red-400">{att.absent}</p>
+            </div>
+            <div className="bg-indigo-50 dark:bg-indigo-950 rounded-2xl p-4 border border-indigo-100 dark:border-indigo-900">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Attendance %</p>
+              <p className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">{att.pct}%</p>
+            </div>
+          </div>
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5">
+            {sortedDates.length > 0 && (
+              <button onClick={() => setShowHistory(h => !h)} className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline mb-3 block">
+                {showHistory ? "▲ Hide history" : "▼ Show attendance history"}
+              </button>
+            )}
+            {sortedDates.length === 0 && <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No attendance records yet.</p>}
+            {showHistory && (
+              <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
+                {sortedDates.map(d => (
+                  <div key={d} className="flex items-center justify-between text-xs py-1 border-b border-gray-50 dark:border-gray-800">
+                    <span className="text-gray-600 dark:text-gray-400">{new Date(d+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",year:"numeric",month:"short",day:"numeric"})}</span>
+                    <span className={`font-semibold px-2 py-0.5 rounded-full ${student.attendance[d]==="present"?"bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300":"bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300"}`}>
+                      {student.attendance[d]==="present"?"Present":"Absent"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Timetable (read-only) ── */}
+      {tab === "timetable" && (
+        <TimetableTab timetable={timetable} updateTimetable={()=>{}} showToast={showToast} isTeacher={false} />
+      )}
+
+      {/* ── Announcements (read-only) ── */}
+      {tab === "announcements" && (
+        <AnnouncementsTab announces={announces} updateAnnounces={()=>{}} showToast={showToast} isTeacher={false} />
+      )}
+
+      {/* ── Homework (read-only) ── */}
+      {tab === "homework" && (
+        <HomeworkTab homework={homework} updateHomework={()=>{}} showToast={showToast} isTeacher={false} />
+      )}
+    </div>
+  );
+}
+
+// ─── Mount ────────────────────────────────────────────────────────────────────
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
